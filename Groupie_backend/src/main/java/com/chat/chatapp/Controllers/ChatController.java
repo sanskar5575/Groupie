@@ -1,0 +1,57 @@
+package com.chat.chatapp.Controllers;
+
+import com.chat.chatapp.Payload.MessageRequest;
+import com.chat.chatapp.config.AppConstants;
+import com.chat.chatapp.entities.Message;
+import com.chat.chatapp.entities.Room;
+import com.chat.chatapp.repositories.RoomRepository;
+import org.springframework.messaging.handler.annotation.DestinationVariable;
+import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.handler.annotation.SendTo;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.RequestBody;
+
+import java.time.LocalDateTime;
+
+@Controller
+@CrossOrigin(AppConstants.FRONT_END_BASE_URL)
+
+public class ChatController {
+
+    private RoomRepository roomRepository;
+
+    public ChatController(RoomRepository roomRepository){
+        this.roomRepository = roomRepository;
+    }
+
+
+    //for sending and receiving messages
+    @MessageMapping("/sendMessage/{roomId}") // /app/sendMessage/roomId
+    @SendTo("/topic/room/{roomId}")  //subscribe
+    public Message sendMessage(
+            @DestinationVariable String roomId,
+            @RequestBody MessageRequest request
+    ) throws RuntimeException{
+        Room room = roomRepository.findByRoomId(request.getRoomId());
+
+        Message message = new Message();
+        message.setContent(request.getContent());
+        message.setSender(request.getSender());
+        message.setTimestamp(LocalDateTime.now());
+
+        message.setType(request.getType());
+        message.setFileName(request.getFileName());
+        message.setFileUrl(request.getFileUrl());
+
+        if(room!=null){
+            room.getMessages().add(message);
+            roomRepository.save(room);
+        }
+        else{
+            throw new RuntimeException("Room not found !!");
+        }
+        return message;
+    }
+
+}
